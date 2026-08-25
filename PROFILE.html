@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>الملف الشخصي الموحد - TELEFISH</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c0c0e;color:#fff;font-family:Segoe UI,Tahoma,Arial,sans-serif;min-height:100vh;padding:20px}.card{width:100%;max-width:460px;margin:0 auto;background:#17171a;border-radius:20px;padding:24px}.back{display:inline-flex;color:#aaa;text-decoration:none;margin-bottom:18px}.avatar{width:96px;height:96px;border-radius:50%;background:#ff3b5c;margin:8px auto 14px;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:700;overflow:hidden;cursor:pointer}.avatar img{width:100%;height:100%;object-fit:cover}.title{text-align:center}.muted{color:#8a8a93;text-align:center;font-size:13px}.label{display:block;color:#b4b2a9;font-size:12px;margin:14px 0 6px}input{width:100%;padding:12px;border-radius:9px;border:1px solid #444;background:#1f1f23;color:#fff;font-size:14px}button{width:100%;padding:12px;border:0;border-radius:9px;background:#ff3b5c;color:#fff;font-weight:700;margin-top:18px;cursor:pointer}.ok{color:#6fd18a;text-align:center;display:none;margin-top:10px}.err{color:#f7a3a3;text-align:center;display:none;margin-top:10px}.apps{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px}.apps a{background:#222;color:#ddd;text-decoration:none;padding:10px;border-radius:8px;text-align:center;font-size:13px}.photo{display:none}
+</style>
+</head><body>
+<div class="card">
+<a class="back" href="javascript:history.back()">← الرجوع</a>
+<div class="avatar" id="avatar">👤</div>
+<h2 class="title">الملف الشخصي الموحد</h2>
+<p class="muted">نفس البيانات والصورة ستظهر في تطبيقات TELEFISH المرتبطة.</p>
+<label class="label">الاسم</label><input id="first" placeholder="مثال: محمد أمين">
+<label class="label">اللقب</label><input id="last" placeholder="مثال: موسلي">
+<label class="label">اسم المستخدم</label><input id="username" placeholder="مثال: mousli">
+<label class="label">تاريخ الميلاد</label><input id="birth" type="date">
+<label class="label">البريد الإلكتروني</label><input id="email" type="email" placeholder="example@gmail.com">
+<input class="photo" id="photo" type="file" accept="image/*">
+<button id="photoBtn">📷 تغيير الصورة</button>
+<button id="save">حفظ الملف الشخصي</button>
+<div class="ok" id="ok">تم حفظ الملف بنجاح ✓</div><div class="err" id="err"></div>
+<div class="apps"><a href="INDEX(2).HTML">الرئيسية</a><a href="MESSAGE(2).HTML">الرسائل</a><a href="vidio_telefish(1).html">الفيديو</a><a href="EMAIL(1).HTML">البريد</a><a href="بحث.HTML">البحث</a></div>
+</div>
+<script>
+const KEY='MOUSLI_PROFILE';
+const $=id=>document.getElementById(id);
+function get(){try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}}
+function render(){const p=get()||{}; $('first').value=p.firstName||p.name||'';$('last').value=p.lastName||'';$('username').value=p.username||'';$('birth').value=p.birthdate||'';$('email').value=p.email||'';const a=p.avatarDataUrl||p.avatar;if(a)$('avatar').innerHTML='<img src="'+a+'">';else $('avatar').textContent=(p.firstName||p.name||'👤').trim().charAt(0).toUpperCase()||'👤'}
+$('photoBtn').onclick=()=>$('photo').click();$('photo').onchange=()=>{const f=$('photo').files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('avatar').innerHTML='<img src="'+r.result+'">';$('avatar').dataset.pending=r.result};r.readAsDataURL(f)};
+$('save').onclick=()=>{const first=$('first').value.trim(),last=$('last').value.trim(),username=$('username').value.trim(),birth=$('birth').value,email=$('email').value.trim();$('err').style.display='none';$('ok').style.display='none';if(!first||!last){$('err').textContent='أدخل الاسم واللقب';$('err').style.display='block';return}if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ $('err').textContent='البريد الإلكتروني غير صحيح';$('err').style.display='block';return}const old=get()||{};const avatar= $('avatar').dataset.pending || old.avatarDataUrl || old.avatar || null;const p={...old,firstName:first,lastName:last,name:first,fullName:(first+' '+last).trim(),username,birthdate:birth,email,avatarDataUrl:avatar,avatar};localStorage.setItem(KEY,JSON.stringify(p));$('ok').style.display='block';render();window.dispatchEvent(new StorageEvent('storage',{key:KEY,newValue:JSON.stringify(p)}))};
+render();
+</script></body></html>

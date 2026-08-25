@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ريلز - فيديوهات</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    background: #000;
+    font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+    overflow: hidden;
+  }
+
+  #app { position: relative; height: 100vh; width: 100%; max-width: 480px; margin: 0 auto; background: #000; }
+
+  /* ------- شريط الإضافة العلوي ------- */
+  #add-bar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 14px 40px;
+    background: linear-gradient(to bottom, rgba(0,0,0,0.6), transparent);
+  }
+  #add-bar span { color: #fff; font-size: 15px; font-weight: 600; }
+  #add-btn {
+    margin-right: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255,255,255,0.15);
+    color: #fff;
+    border: none;
+    border-radius: 20px;
+    padding: 7px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    backdrop-filter: blur(4px);
+  }
+  #add-btn svg { width: 15px; height: 15px; stroke: #fff; }
+  #profile-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.15);
+    border: none;
+    cursor: pointer;
+    backdrop-filter: blur(4px);
+  }
+  #profile-btn svg { width: 17px; height: 17px; stroke: #fff; }
+  #profile-btn.has-profile { background: #ff3b5c; }
+  #profile-btn.has-profile span {
+    color: #fff; font-size: 13px; font-weight: 700;
+  }
+
+  /* ------- الفيديوهات (سحب عمودي) ------- */
+  #feed {
+    height: 100%;
+    overflow-y: scroll;
+    scroll-snap-type: y mandatory;
+    scrollbar-width: none;
+  }
+  #feed::-webkit-scrollbar { display: none; }
+
+  .reel {
+    position: relative;
+    height: 100vh;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #111;
+  }
+  .reel video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .reel img.static-thumb {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .reel .gradient-bottom {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 40%;
+    background: linear-gradient(to top, rgba(0,0,0,0.65), transparent);
+    pointer-events: none;
+  }
+
+  .reel .caption-box {
+    position: absolute;
+    bottom: 26px;
+    right: 16px;
+    left: 80px;
+    color: #fff;
+    z-index: 5;
+  }
+  .reel .caption-box p { font-size: 14px; line-height: 1.5; }
+  .reel .caption-box .author {
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 4px;
+    display: block;
+  }
+
+  .reel .mute-hint {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 54px; height: 54px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 6;
+    opacity: 0;
+    transition: opacity .2s ease;
+    pointer-events: none;
+  }
+  .reel .mute-hint svg { width: 26px; height: 26px; stroke: #fff; }
+  .reel .mute-hint.show { opacity: 1; }
+
+  .reel .play-fallback {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.5);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 7;
+    cursor: pointer;
+  }
+  .reel .play-fallback.show { display: flex; }
+  .reel .play-fallback svg { width: 28px; height: 28px; fill: #fff; stroke: #fff; }
+
+  /* ------- الأدوات الجانبية (إعجاب) ------- */
+  .side-actions {
+    position: absolute;
+    bottom: 30px;
+    right: 14px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+  }
+  .like-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    background: none;
+    border: none;
+    cursor: pointer;
+  }
+  .like-btn .circle {
+    width: 46px; height: 46px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform .15s ease;
+  }
+  .like-btn.liked .circle { transform: scale(1.12); }
+  .like-btn svg {
+    width: 24px; height: 24px;
+    stroke: #fff;
+    fill: none;
+    stroke-width: 1.8;
+    transition: fill .15s ease, stroke .15s ease;
+  }
+  .like-btn.liked svg { fill: #ff3b5c; stroke: #ff3b5c; }
+  .like-btn span.count { color: #fff; font-size: 12px; font-weight: 500; }
+
+  /* ------- مؤشر الشرائح ------- */
+  .empty-state {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: #8a8a93;
+    text-align: center;
+    padding: 0 30px;
+  }
+  .empty-state svg { width: 40px; height: 40px; stroke: #5f5e5a; }
+  .empty-state p { font-size: 14px; }
+
+  /* ------- نافذة إضافة فيديو/صورة ------- */
+  #upload-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 100;
+  }
+  #upload-modal.open { display: flex; }
+  #upload-sheet {
+    width: 100%;
+    max-width: 480px;
+    background: #17171a;
+    border-radius: 18px 18px 0 0;
+    padding: 20px;
+    color: #fff;
+  }
+  #upload-sheet h2 { font-size: 16px; font-weight: 600; margin-bottom: 14px; }
+
+  .dropzone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 1.5px dashed #444441;
+    border-radius: 12px;
+    padding: 24px 12px;
+    cursor: pointer;
+    background: #1f1f23;
+  }
+  .dropzone svg { width: 24px; height: 24px; stroke: #888780; }
+  .dropzone span { font-size: 13px; color: #b4b2a9; }
+
+  .preview-thumb {
+    margin-top: 12px;
+    border-radius: 10px;
+    overflow: hidden;
+    max-height: 200px;
+    display: none;
+  }
+  .preview-thumb img, .preview-thumb video { width: 100%; max-height: 200px; object-fit: cover; display: block; }
+
+  #caption-input {
+    width: 100%;
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid #444441;
+    background: #1f1f23;
+    color: #fff;
+    font-size: 14px;
+    font-family: inherit;
+    resize: none;
+  }
+  #caption-input:focus { outline: none; border-color: #ff3b5c; }
+
+  .modal-actions { display: flex; gap: 10px; margin-top: 14px; }
+  .modal-actions button {
+    flex: 1;
+    padding: 11px;
+    border-radius: 8px;
+    border: none;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  #cancel-btn { background: #2a2a2e; color: #d3d1c7; }
+  #publish-btn { background: #ff3b5c; color: #fff; }
+
+  .field-label { font-size: 12px; color: #b4b2a9; margin: 12px 0 5px; display: block; }
+  .field-label:first-of-type { margin-top: 0; }
+
+  .error { display: none; font-size: 13px; color: #f7a3a3; margin-top: 8px; }
+
+  /* ------- شاشة الملف الشخصي (داخل نفس الصفحة، بدون تنقل بين ملفات) ------- */
+  #profile-screen {
+    position: absolute;
+    inset: 0;
+    z-index: 50;
+    background: #0c0c0e;
+    display: none;
+    overflow-y: auto;
+    padding: 24px 18px;
+  }
+  #profile-screen.open { display: block; }
+
+  #profile-card { max-width: 420px; margin: 0 auto; color: #fff; }
+
+  #profile-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: none;
+    border: none;
+    color: #b4b2a9;
+    font-size: 13px;
+    cursor: pointer;
+    margin-bottom: 18px;
+    padding: 0;
+  }
+  #profile-back svg { width: 15px; height: 15px; stroke: #b4b2a9; }
+
+  #avatar-wrap { position: relative; width: 64px; margin: 0 auto 14px; }
+  .avatar {
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    background: #ff3b5c;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    font-weight: 700;
+    transition: background .2s ease;
+    cursor: pointer;
+    overflow: hidden;
+  }
+  .avatar.empty { background: #2a2a2e; }
+  .avatar svg { width: 28px; height: 28px; stroke: #8a8a93; }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .camera-badge {
+    position: absolute;
+    bottom: -2px; right: -2px;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: #ff3b5c;
+    border: 2px solid #0c0c0e;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .camera-badge svg { width: 11px; height: 11px; stroke: #fff; }
+
+  #profile-card h1 { font-size: 17px; font-weight: 700; text-align: center; margin-bottom: 4px; }
+  .subtitle { font-size: 13px; color: #8a8a93; text-align: center; margin-bottom: 22px; }
+
+  #profile-card input[type="text"],
+  #profile-card input[type="date"],
+  #profile-card input[type="email"] {
+    width: 100%;
+    padding: 11px 12px;
+    border-radius: 8px;
+    border: 1px solid #444441;
+    background: #1f1f23;
+    color: #fff;
+    font-size: 14px;
+    font-family: inherit;
+  }
+  #profile-card input:focus { outline: none; border-color: #ff3b5c; }
+  #profile-card input::-webkit-calendar-picker-indicator { filter: invert(1); }
+
+  .success { display: none; font-size: 13px; color: #6fd18a; margin-top: 10px; }
+
+  #save-profile-btn {
+    width: 100%;
+    margin-top: 20px;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    background: #ff3b5c;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* ------- نافذة اختيار الصورة الشخصية ------- */
+  #photo-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 20px;
+  }
+  #photo-modal.open { display: flex; }
+  #photo-sheet {
+    width: 100%;
+    max-width: 380px;
+    background: #17171a;
+    border-radius: 16px;
+    padding: 20px;
+    color: #fff;
+  }
+  #photo-sheet h2 { font-size: 15px; font-weight: 600; margin-bottom: 14px; }
+
+  .photo-dropzone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 1.5px dashed #444441;
+    border-radius: 12px;
+    padding: 22px 12px;
+    cursor: pointer;
+    background: #1f1f23;
+    text-align: center;
+  }
+  .photo-dropzone svg { width: 24px; height: 24px; stroke: #888780; }
+  .photo-dropzone span { font-size: 13px; color: #b4b2a9; }
+
+  #photo-preview-wrap { display: none; justify-content: center; margin-top: 14px; }
+  #photo-preview { width: 120px; height: 120px; border-radius: 50%; object-fit: cover; }
+
+  .photo-error { display: none; font-size: 13px; color: #f7a3a3; margin-top: 10px; }
+  #photo-cancel-btn { background: #2a2a2e; color: #d3d1c7; }
+  #photo-save-btn { background: #ff3b5c; color: #fff; }
+
+  /* ------- لوحة التعليقات ------- */
+  #comments-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 100;
+  }
+  #comments-modal.open { display: flex; }
+  #comments-sheet {
+    width: 100%;
+    max-width: 480px;
+    height: 65vh;
+    background: #17171a;
+    border-radius: 18px 18px 0 0;
+    display: flex;
+    flex-direction: column;
+    color: #fff;
+  }
+  #comments-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 18px 12px;
+    border-bottom: 1px solid #26262a;
+  }
+  #comments-header h2 { font-size: 15px; font-weight: 600; }
+  #comments-close-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 4px;
+  }
+  #comments-close-btn svg { width: 20px; height: 20px; stroke: #b4b2a9; }
+
+  #comments-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .comment-item { display: flex; gap: 10px; }
+  .comment-avatar {
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    background: #2a2a2e;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 700;
+    overflow: hidden;
+  }
+  .comment-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .comment-body { min-width: 0; }
+  .comment-author { font-size: 13px; font-weight: 700; margin-bottom: 2px; }
+  .comment-text { font-size: 13px; color: #d3d1c7; line-height: 1.5; word-break: break-word; }
+
+  .comments-empty {
+    text-align: center;
+    color: #6f6e69;
+    font-size: 13px;
+    padding: 30px 0;
+  }
+
+  #comments-input-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 14px;
+    border-top: 1px solid #26262a;
+  }
+  #comment-input {
+    flex: 1;
+    padding: 10px 14px;
+    border-radius: 20px;
+    border: 1px solid #444441;
+    background: #1f1f23;
+    color: #fff;
+    font-size: 13px;
+    font-family: inherit;
+  }
+  #comment-input:focus { outline: none; border-color: #ff3b5c; }
+  #comment-send-btn {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    background: #ff3b5c;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  #comment-send-btn svg { width: 17px; height: 17px; stroke: #fff; fill: none; }
+
+  .comment-count-label {
+    display: block;
+    text-align: center;
+    font-size: 11px;
+    color: #fff;
+    margin-top: 2px;
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <div id="add-bar">
+    <span>ريلز</span>
+    <button id="profile-btn" aria-label="الملف الشخصي">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+    </button>
+    <button id="add-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+      إضافة
+    </button>
+  </div>
+
+  <div id="feed">
+    <div class="empty-state" id="empty-state">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 10l5-3v10l-5-3M3 6h11a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/></svg>
+      <p>لا يوجد فيديوهات بعد.<br>اضغط "إضافة" لبدء أول ريلز.</p>
+    </div>
+  </div>
+
+  <!-- شاشة الملف الشخصي -->
+  <div id="profile-screen">
+    <div id="profile-card">
+      <button id="profile-back">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        الرجوع إلى ريلز
+      </button>
+
+      <div id="avatar-wrap">
+        <div class="avatar empty" id="avatar">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+        </div>
+        <div class="camera-badge">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+        </div>
+      </div>
+      <h1>ملفك الشخصي</h1>
+      <p class="subtitle">هذه البيانات تُستخدم لإظهار اسمك كناشر عند نشر فيديو أو صورة</p>
+
+      <label class="field-label" for="first-name-input">الاسم</label>
+      <input id="first-name-input" type="text" placeholder="مثال: أحمد">
+
+      <label class="field-label" for="last-name-input">اللقب</label>
+      <input id="last-name-input" type="text" placeholder="مثال: بن علي">
+
+      <label class="field-label" for="birthdate-input">تاريخ الميلاد</label>
+      <input id="birthdate-input" type="date">
+
+      <label class="field-label" for="email-input">بريد جوجل</label>
+      <input id="email-input" type="email" placeholder="example@gmail.com">
+
+      <p class="error" id="profile-error-msg"></p>
+      <p class="success" id="profile-success-msg">تم حفظ ملفك الشخصي ✓</p>
+
+      <button id="save-profile-btn">حفظ</button>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة الإضافة -->
+<div id="upload-modal">
+  <div id="upload-sheet">
+    <h2>إضافة فيديو أو صورة</h2>
+
+    <label class="dropzone" id="dropzone">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 16V4M12 4l-4 4M12 4l4 4"/>
+        <path d="M3 16v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/>
+      </svg>
+      <span id="dz-text">اضغط لاختيار فيديو أو صورة</span>
+      <input id="file-input" type="file" accept="video/*,image/*" style="display:none">
+    </label>
+
+    <div class="preview-thumb" id="preview-thumb"></div>
+
+    <textarea id="caption-input" rows="2" placeholder="اكتب وصفاً..."></textarea>
+    <p class="error" id="form-error"></p>
+
+    <div class="modal-actions">
+      <button id="cancel-btn">إلغاء</button>
+      <button id="publish-btn">نشر</button>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة اختيار الصورة الشخصية -->
+<div id="photo-modal">
+  <div id="photo-sheet">
+    <h2>الصورة الشخصية</h2>
+
+    <label class="photo-dropzone" id="photo-dropzone">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 16V4M12 4l-4 4M12 4l4 4"/>
+        <path d="M3 16v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/>
+      </svg>
+      <span id="photo-dz-text">اضغط لاختيار صورة من جهازك</span>
+      <input id="photo-file-input" type="file" accept="image/*" style="display:none">
+    </label>
+
+    <div id="photo-preview-wrap">
+      <img id="photo-preview" alt="معاينة الصورة الشخصية">
+    </div>
+
+    <p class="photo-error" id="photo-error"></p>
+
+    <div class="modal-actions">
+      <button id="photo-cancel-btn">إلغاء</button>
+      <button id="photo-save-btn">حفظ الصورة</button>
+    </div>
+  </div>
+</div>
+
+<!-- لوحة التعليقات -->
+<div id="comments-modal">
+  <div id="comments-sheet">
+    <div id="comments-header">
+      <h2>التعليقات</h2>
+      <button id="comments-close-btn" aria-label="إغلاق">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div id="comments-list"></div>
+    <div id="comments-input-row">
+      <input id="comment-input" type="text" placeholder="أضف تعليقاً...">
+      <button id="comment-send-btn" aria-label="إرسال">
+        <svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-6-7-2Z"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+const feed = document.getElementById('feed');
+const emptyState = document.getElementById('empty-state');
+const addBtn = document.getElementById('add-btn');
+const modal = document.getElementById('upload-modal');
+const cancelBtn = document.getElementById('cancel-btn');
+const dropzone = document.getElementById('dropzone');
+const dzText = document.getElementById('dz-text');
+const fileInput = document.getElementById('file-input');
+const previewThumb = document.getElementById('preview-thumb');
+const captionInput = document.getElementById('caption-input');
+const publishBtn = document.getElementById('publish-btn');
+const formError = document.getElementById('form-error');
+
+const profileBtn = document.getElementById('profile-btn');
+const profileScreen = document.getElementById('profile-screen');
+const profileBack = document.getElementById('profile-back');
+const avatar = document.getElementById('avatar');
+const firstNameInput = document.getElementById('first-name-input');
+const lastNameInput = document.getElementById('last-name-input');
+const birthdateInput = document.getElementById('birthdate-input');
+const emailInput = document.getElementById('email-input');
+const profileErrorMsg = document.getElementById('profile-error-msg');
+const profileSuccessMsg = document.getElementById('profile-success-msg');
+const saveProfileBtn = document.getElementById('save-profile-btn');
+
+const photoModal = document.getElementById('photo-modal');
+const photoDropzone = document.getElementById('photo-dropzone');
+const photoDzText = document.getElementById('photo-dz-text');
+const photoFileInput = document.getElementById('photo-file-input');
+const photoPreviewWrap = document.getElementById('photo-preview-wrap');
+const photoPreview = document.getElementById('photo-preview');
+const photoError = document.getElementById('photo-error');
+const photoCancelBtn = document.getElementById('photo-cancel-btn');
+const photoSaveBtn = document.getElementById('photo-save-btn');
+
+let chosenFile = null;
+let chosenType = null;
+let pendingAvatarDataUrl = null;
+const renderedPostIds = new Set();
+
+/* ================= الملف الشخصي (شاشة داخل نفس الصفحة) ================= */
+const PROFILE_KEY = 'reelsUserProfile';
+
+function getProfile() {
+  try {
+    const raw = localStorage.getItem(PROFILE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+function updateProfileBtn() {
+  const profile = getProfile();
+  if (profile && profile.avatarDataUrl) {
+    profileBtn.classList.add('has-profile');
+    profileBtn.innerHTML = '<img src="' + profile.avatarDataUrl + '" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover">';
+  } else if (profile && profile.firstName) {
+    profileBtn.classList.add('has-profile');
+    const initial = profile.firstName.trim().charAt(0).toUpperCase();
+    profileBtn.innerHTML = '<span>' + initial + '</span>';
+  } else {
+    profileBtn.classList.remove('has-profile');
+    profileBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>';
+  }
+}
+
+function renderAvatar(dataUrl, name) {
+  if (dataUrl) {
+    avatar.classList.remove('empty');
+    avatar.innerHTML = '<img src="' + dataUrl + '" alt="الصورة الشخصية">';
+    return;
+  }
+  if (name) {
+    avatar.classList.remove('empty');
+    avatar.textContent = name.charAt(0).toUpperCase();
+  } else {
+    avatar.classList.add('empty');
+    avatar.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>';
+  }
+}
+
+function refreshAvatarInScreen() {
+  const profile = getProfile();
+  const savedAvatar = pendingAvatarDataUrl || (profile && profile.avatarDataUrl);
+  renderAvatar(savedAvatar, firstNameInput.value.trim());
+}
+
+function openProfileScreen() {
+  const profile = getProfile();
+  firstNameInput.value = profile ? (profile.firstName || '') : '';
+  lastNameInput.value = profile ? (profile.lastName || '') : '';
+  birthdateInput.value = profile ? (profile.birthdate || '') : '';
+  emailInput.value = profile ? (profile.email || '') : '';
+  pendingAvatarDataUrl = null;
+  profileErrorMsg.style.display = 'none';
+  profileSuccessMsg.style.display = 'none';
+  refreshAvatarInScreen();
+  profileScreen.classList.add('open');
+}
+function closeProfileScreen() {
+  profileScreen.classList.remove('open');
+}
+
+profileBtn.addEventListener('click', openProfileScreen);
+profileBack.addEventListener('click', closeProfileScreen);
+firstNameInput.addEventListener('input', refreshAvatarInScreen);
+
+saveProfileBtn.addEventListener('click', () => {
+  profileErrorMsg.style.display = 'none';
+  profileSuccessMsg.style.display = 'none';
+
+  const firstName = firstNameInput.value.trim();
+  const lastName = lastNameInput.value.trim();
+  const birthdate = birthdateInput.value;
+  const email = emailInput.value.trim();
+
+  if (!firstName || !lastName) {
+    profileErrorMsg.textContent = 'الرجاء إدخال الاسم واللقب';
+    profileErrorMsg.style.display = 'block';
+    return;
+  }
+  if (email && !/^[^\s@]+@gmail\.com$/i.test(email)) {
+    profileErrorMsg.textContent = 'الرجاء إدخال بريد جوجل صحيح (example@gmail.com)';
+    profileErrorMsg.style.display = 'block';
+    return;
+  }
+
+  try {
+    const existing = getProfile() || {};
+    localStorage.setItem(PROFILE_KEY, JSON.stringify({
+      firstName, lastName, birthdate, email,
+      avatarDataUrl: pendingAvatarDataUrl || existing.avatarDataUrl || null
+    }));
+    profileSuccessMsg.style.display = 'block';
+    updateProfileBtn();
+    setTimeout(closeProfileScreen, 500);
+  } catch (err) {
+    profileErrorMsg.textContent = 'تعذّر حفظ البيانات في هذا المتصفح';
+    profileErrorMsg.style.display = 'block';
+  }
+});
+
+/* ---- نافذة اختيار الصورة الشخصية ---- */
+function openPhotoModal() {
+  photoError.style.display = 'none';
+  photoPreviewWrap.style.display = 'none';
+  photoDzText.textContent = 'اضغط لاختيار صورة من جهازك';
+  photoFileInput.value = '';
+  photoModal.classList.add('open');
+}
+function closePhotoModal() { photoModal.classList.remove('open'); }
+
+avatar.addEventListener('click', openPhotoModal);
+photoCancelBtn.addEventListener('click', closePhotoModal);
+photoDropzone.addEventListener('click', (e) => {
+  if (e.target !== photoFileInput) photoFileInput.click();
+});
+
+photoFileInput.addEventListener('change', () => {
+  const file = photoFileInput.files && photoFileInput.files[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/')) {
+    photoError.textContent = 'الرجاء اختيار ملف صورة صالح';
+    photoError.style.display = 'block';
+    return;
+  }
+  photoError.style.display = 'none';
+  photoDzText.textContent = file.name;
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    photoPreview.src = reader.result;
+    photoPreviewWrap.style.display = 'flex';
+    pendingAvatarDataUrl = reader.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+photoSaveBtn.addEventListener('click', () => {
+  if (!pendingAvatarDataUrl) {
+    photoError.textContent = 'اختر صورة أولاً';
+    photoError.style.display = 'block';
+    return;
+  }
+  try {
+    const profile = getProfile() || {};
+    profile.avatarDataUrl = pendingAvatarDataUrl;
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+  } catch (err) {
+    photoError.textContent = 'الصورة كبيرة جداً على الحفظ في هذا المتصفح، جرّب صورة أصغر';
+    photoError.style.display = 'block';
+    return;
+  }
+  refreshAvatarInScreen();
+  updateProfileBtn();
+  closePhotoModal();
+});
+
+updateProfileBtn();
+/* =================================================================== */
+
+/* ================= لوحة التعليقات ================= */
+const commentsModal = document.getElementById('comments-modal');
+const commentsCloseBtn = document.getElementById('comments-close-btn');
+const commentsList = document.getElementById('comments-list');
+const commentInput = document.getElementById('comment-input');
+const commentSendBtn = document.getElementById('comment-send-btn');
+
+let currentCommentsReel = null;
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function renderCommentsList() {
+  if (!currentCommentsReel) return;
+  const comments = currentCommentsReel._comments;
+  if (!comments.length) {
+    commentsList.innerHTML = '<p class="comments-empty">لا توجد تعليقات بعد. كن أول من يعلّق!</p>';
+    return;
+  }
+  commentsList.innerHTML = comments.map((c) => {
+    const initial = (c.authorName || 'ز').trim().charAt(0).toUpperCase();
+    const avatarHtml = c.authorAvatar
+      ? '<img src="' + c.authorAvatar + '" alt="">'
+      : initial;
+    return '<div class="comment-item">' +
+      '<div class="comment-avatar">' + avatarHtml + '</div>' +
+      '<div class="comment-body">' +
+        '<div class="comment-author">' + escapeHtml(c.authorName || 'زائر') + '</div>' +
+        '<div class="comment-text">' + escapeHtml(c.text) + '</div>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+  commentsList.scrollTop = commentsList.scrollHeight;
+}
+
+function openCommentsModal(reel) {
+  currentCommentsReel = reel;
+  renderCommentsList();
+  commentInput.value = '';
+  commentsModal.classList.add('open');
+  setTimeout(() => commentInput.focus(), 200);
+}
+function closeCommentsModal() {
+  commentsModal.classList.remove('open');
+  currentCommentsReel = null;
+}
+
+commentsCloseBtn.addEventListener('click', closeCommentsModal);
+
+function submitComment() {
+  if (!currentCommentsReel) return;
+  const text = commentInput.value.trim();
+  if (!text) return;
+
+  const profile = getProfile();
+  const authorName = profile ? [profile.firstName, profile.lastName].filter(Boolean).join(' ') : '';
+
+  const comment = {
+    authorName: authorName || 'زائر',
+    authorAvatar: (profile && profile.avatarDataUrl) || null,
+    text,
+    createdAt: Date.now()
+  };
+
+  currentCommentsReel._comments.push(comment);
+  commentInput.value = '';
+  renderCommentsList();
+  currentCommentsReel._renderCommentBtn();
+
+  const id = currentCommentsReel.dataset.id;
+  if (id != null && id !== '') {
+    dbUpdatePost(Number(id), { comments: currentCommentsReel._comments });
+  }
+}
+
+commentSendBtn.addEventListener('click', submitComment);
+commentInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    submitComment();
+  }
+});
+/* =================================================================== */
+
+/* ================= طبقة التخزين الدائم (IndexedDB) ================= */
+const DB_NAME = 'reelsAppDB';
+const STORE_NAME = 'posts';
+let dbPromise = null;
+let storageAvailable = true;
+
+function openDB() {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) { reject('no-indexeddb'); return; }
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  return dbPromise;
+}
+
+async function dbAddPost(post) {
+  try {
+    const db = await openDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const req = tx.objectStore(STORE_NAME).add(post);
+      req.onsuccess = () => resolve(req.result); // returns generated id
+      req.onerror = () => reject(req.error);
+    });
+  } catch (err) {
+    storageAvailable = false;
+    return null;
+  }
+}
+
+async function dbUpdatePost(id, changes) {
+  try {
+    const db = await openDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      const getReq = store.get(id);
+      getReq.onsuccess = () => {
+        const existing = getReq.result;
+        if (!existing) { resolve(null); return; }
+        Object.assign(existing, changes);
+        const putReq = store.put(existing);
+        putReq.onsuccess = () => resolve(true);
+        putReq.onerror = () => reject(putReq.error);
+      };
+      getReq.onerror = () => reject(getReq.error);
+    });
+  } catch (err) {
+    return null;
+  }
+}
+
+async function dbDeletePost(id) {
+  try {
+    const db = await openDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const req = tx.objectStore(STORE_NAME).delete(id);
+      req.onsuccess = () => resolve(true);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (err) {
+    return null;
+  }
+}
+
+async function dbGetAllPosts() {
+  try {
+    const db = await openDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (err) {
+    storageAvailable = false;
+    return [];
+  }
+}
+
+function showStorageWarning() {
+  const warn = document.createElement('div');
+  warn.style.cssText = 'position:fixed;bottom:14px;left:14px;right:14px;max-width:452px;margin:0 auto;background:#2a2a2e;color:#f7a3a3;font-size:12px;padding:10px 14px;border-radius:10px;z-index:200;text-align:center';
+  warn.textContent = 'تعذّر حفظ المنشورات بشكل دائم في هذا المتصفح، لذلك ستُفقد عند إغلاق الصفحة.';
+  document.body.appendChild(warn);
+  setTimeout(() => warn.remove(), 5000);
+}
+/* ===================================================================== */
+
+function openModal() { modal.classList.add('open'); }
+function closeModal() {
+  modal.classList.remove('open');
+  chosenFile = null;
+  chosenType = null;
+  captionInput.value = '';
+  dzText.textContent = 'اضغط لاختيار فيديو أو صورة';
+  previewThumb.style.display = 'none';
+  previewThumb.innerHTML = '';
+  fileInput.value = '';
+  formError.style.display = 'none';
+}
+
+addBtn.addEventListener('click', openModal);
+cancelBtn.addEventListener('click', closeModal);
+
+dropzone.addEventListener('click', (e) => {
+  if (e.target !== fileInput) fileInput.click();
+});
+
+fileInput.addEventListener('change', () => {
+  const file = fileInput.files && fileInput.files[0];
+  if (!file) return;
+  chosenFile = file;
+  chosenType = file.type.startsWith('video') ? 'video' : 'image';
+  dzText.textContent = file.name;
+
+  const url = URL.createObjectURL(file);
+  previewThumb.innerHTML = '';
+  previewThumb.style.display = 'block';
+  if (chosenType === 'video') {
+    const v = document.createElement('video');
+    v.src = url; v.controls = true; v.muted = true;
+    previewThumb.appendChild(v);
+  } else {
+    const img = document.createElement('img');
+    img.src = url;
+    previewThumb.appendChild(img);
+  }
+});
+
+function heartSVG() {
+  return '<svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z"/></svg>';
+}
+function muteSVG(muted) {
+  return muted
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M16 8l6 8M22 8l-6 8"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18 6a8.5 8.5 0 0 1 0 12"/></svg>';
+}
+
+function createReel(blob, type, caption, savedState) {
+  const url = URL.createObjectURL(blob);
+  const authorName = (savedState && savedState.authorName) || '';
+
+  const reel = document.createElement('div');
+  reel.className = 'reel';
+  if (savedState && savedState.id != null) reel.dataset.id = savedState.id;
+
+  let mediaEl;
+  if (type === 'video') {
+    mediaEl = document.createElement('video');
+    mediaEl.src = url;
+    mediaEl.loop = true;
+    mediaEl.muted = true;
+    mediaEl.playsInline = true;
+    mediaEl.setAttribute('webkit-playsinline', 'true');
+    reel.appendChild(mediaEl);
+
+    const hint = document.createElement('div');
+    hint.className = 'mute-hint';
+    hint.innerHTML = muteSVG(true);
+    reel.appendChild(hint);
+
+    const playFallback = document.createElement('div');
+    playFallback.className = 'play-fallback';
+    playFallback.innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7L8 5Z"/></svg>';
+    reel.appendChild(playFallback);
+
+    function tryPlay() {
+      mediaEl.play().then(() => {
+        playFallback.classList.remove('show');
+      }).catch(() => {
+        playFallback.classList.add('show');
+      });
+    }
+    reel._tryPlay = tryPlay;
+
+    mediaEl.addEventListener('waiting', () => {});
+    mediaEl.addEventListener('pause', () => {
+      if (reel._shouldBePlaying) playFallback.classList.add('show');
+    });
+    mediaEl.addEventListener('playing', () => {
+      playFallback.classList.remove('show');
+    });
+
+    reel.addEventListener('click', (e) => {
+      if (e.target.closest('.like-btn') || e.target.closest('.caption-box')) return;
+      if (mediaEl.paused) {
+        tryPlay();
+        return;
+      }
+      mediaEl.muted = !mediaEl.muted;
+      hint.innerHTML = muteSVG(mediaEl.muted);
+      hint.classList.add('show');
+      setTimeout(() => hint.classList.remove('show'), 500);
+    });
+  } else {
+    mediaEl = document.createElement('img');
+    mediaEl.src = url;
+    mediaEl.className = 'static-thumb';
+    reel.appendChild(mediaEl);
+  }
+
+  const gradient = document.createElement('div');
+  gradient.className = 'gradient-bottom';
+  reel.appendChild(gradient);
+
+  const captionBox = document.createElement('div');
+  captionBox.className = 'caption-box';
+  if (authorName) {
+    const authorEl = document.createElement('span');
+    authorEl.className = 'author';
+    authorEl.textContent = authorName;
+    captionBox.appendChild(authorEl);
+  }
+  const p = document.createElement('p');
+  p.textContent = caption || 'بدون وصف';
+  captionBox.appendChild(p);
+  reel.appendChild(captionBox);
+
+  const sideActions = document.createElement('div');
+  sideActions.className = 'side-actions';
+
+  const likeBtn = document.createElement('button');
+  likeBtn.className = 'like-btn';
+  likeBtn.setAttribute('aria-label', 'إعجاب');
+  let liked = (savedState && savedState.liked) || false;
+  let count = (savedState && typeof savedState.likes === 'number') ? savedState.likes : 0;
+
+  function renderLike() {
+    likeBtn.classList.toggle('liked', liked);
+    likeBtn.innerHTML = '<span class="circle">' + heartSVG() + '</span><span class="count">' + count + '</span>';
+  }
+  let likeLocked = false;
+  likeBtn.addEventListener('click', () => {
+    if (likeLocked) return; // يمنع أي نقرة مزدوجة سريعة من زيادة العدّاد أكثر من مرة
+    likeLocked = true;
+
+    liked = !liked;
+    count = Math.max(0, count + (liked ? 1 : -1));
+    renderLike();
+    if (reel.dataset.id != null && reel.dataset.id !== '') {
+      dbUpdatePost(Number(reel.dataset.id), { liked, likes: count });
+    }
+
+    setTimeout(() => { likeLocked = false; }, 300);
+  });
+  renderLike();
+
+  const deleteBtn = document.createElement('button');
+  deleteBtn.className = 'like-btn delete-btn';
+  deleteBtn.setAttribute('aria-label', 'حذف');
+  deleteBtn.innerHTML = '<span class="circle"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13"/></svg></span>';
+  deleteBtn.addEventListener('click', () => {
+    if (!confirm('هل تريد حذف هذا المنشور؟')) return;
+    if (reel._video) reel._video.pause();
+    observer.unobserve(reel);
+    if (reel.dataset.id != null && reel.dataset.id !== '') {
+      dbDeletePost(Number(reel.dataset.id));
+    }
+    reel.remove();
+    if (!feed.querySelector('.reel')) emptyState.style.display = 'flex';
+  });
+
+  const commentBtn = document.createElement('button');
+  commentBtn.className = 'like-btn comment-btn';
+  commentBtn.setAttribute('aria-label', 'التعليقات');
+  reel._comments = (savedState && Array.isArray(savedState.comments)) ? savedState.comments.slice() : [];
+
+  function renderCommentBtn() {
+    commentBtn.innerHTML = '<span class="circle"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z"/></svg></span><span class="count">' + reel._comments.length + '</span>';
+  }
+  renderCommentBtn();
+  reel._renderCommentBtn = renderCommentBtn;
+  commentBtn.addEventListener('click', () => openCommentsModal(reel));
+
+  sideActions.appendChild(likeBtn);
+  sideActions.appendChild(commentBtn);
+  sideActions.appendChild(deleteBtn);
+  reel.appendChild(sideActions);
+
+  reel._video = type === 'video' ? mediaEl : null;
+  return reel;
+}
+
+publishBtn.addEventListener('click', async () => {
+  if (!chosenFile) {
+    formError.textContent = 'اختر فيديو أو صورة أولاً';
+    formError.style.display = 'block';
+    return;
+  }
+  const caption = captionInput.value.trim();
+  const likes = 0;
+  const profile = getProfile();
+  const authorName = profile ? [profile.firstName, profile.lastName].filter(Boolean).join(' ') : '';
+
+  const savedId = await dbAddPost({
+    blob: chosenFile,
+    type: chosenType,
+    caption,
+    liked: false,
+    likes,
+    authorName,
+    comments: [],
+    createdAt: Date.now()
+  });
+  if (savedId == null && !storageAvailable) showStorageWarning();
+  if (savedId != null) renderedPostIds.add(savedId);
+
+  const reel = createReel(chosenFile, chosenType, caption, { id: savedId, liked: false, likes, authorName, comments: [] });
+  feed.appendChild(reel);
+  emptyState.style.display = 'none';
+  observeReel(reel);
+  reel._shouldBePlaying = true;
+  closeModal();
+
+  requestAnimationFrame(() => {
+    reel.scrollIntoView({ behavior: 'smooth' });
+    if (reel._tryPlay) reel._tryPlay();
+  });
+});
+
+/* تشغيل تلقائي للفيديو الظاهر فقط، وإيقاف الباقي */
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach((entry) => {
+    const reel = entry.target;
+    const video = reel._video;
+    if (!video) return;
+    if (entry.isIntersecting && entry.intersectionRatio > 0.6) {
+      reel._shouldBePlaying = true;
+      if (reel._tryPlay) reel._tryPlay();
+      else video.play().catch(() => {});
+    } else {
+      reel._shouldBePlaying = false;
+      video.pause();
+    }
+  });
+}, { threshold: [0, 0.6, 1] });
+
+function observeReel(reel) {
+  observer.observe(reel);
+}
+
+/* ============ تحميل المنشورات المحفوظة سابقاً عند فتح الصفحة ============ */
+(async function loadSavedPosts() {
+  const posts = await dbGetAllPosts();
+  if (!storageAvailable) {
+    showStorageWarning();
+  }
+  if (!posts.length) return;
+
+  posts.sort((a, b) => a.id - b.id);
+  posts.forEach((post) => {
+    if (renderedPostIds.has(post.id)) return; // تم عرضه بالفعل (تجنّب التكرار)
+    renderedPostIds.add(post.id);
+    const reel = createReel(post.blob, post.type, post.caption, {
+      id: post.id,
+      liked: post.liked,
+      likes: post.likes,
+      authorName: post.authorName || '',
+      comments: post.comments || []
+    });
+    feed.appendChild(reel);
+    observeReel(reel);
+  });
+  if (feed.querySelector('.reel')) emptyState.style.display = 'none';
+})();
+</script>
+
+</body>
+</html>
